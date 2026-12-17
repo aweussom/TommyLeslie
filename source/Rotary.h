@@ -31,7 +31,7 @@ public:
         amp_->setup (rate);
         ampMix_ = -1.0f;
         mic_ = -1.0f;
-        slow_ = fast_ = ramp_ = -1.0f;
+        slow_ = fast_ = up_ = down_ = -1.0f;
         speed_ = speed;
         model_ = model;
         calfMix_ = model == Calf ? 1.0f : 0.0f;
@@ -45,7 +45,7 @@ public:
         hp_[0] = (1 + c) / 2 / n, hp_[1] = -2 * hp_[0], hp_[2] = hp_[0], hp_[3] = -2 * c / n, hp_[4] = (1 - al) / n;
         hpX_ = hpY_ = 0;
         tight_ = model == SetBfree ? 0.0f : 1.0f;
-        setSpeeds (1.0f, 1.0f, 1.0f);
+        setSpeeds (1.0f, 1.0f, 1.0f, 1.0f);
         auto* w = whirl_.get(); // at speed from the first sample, not starting from a standstill
         w->hornIncr = w->hornTarget;
         w->drumIncr = w->drumTarget;
@@ -69,18 +69,19 @@ public:
         }
         model_ = m;
     }
-    // as shares of the cabinet's own: 1 is 40 and 423 turns a minute for the horn, 36 and 357 for the drum
-    void setSpeeds (float slow, float fast, float ramp)
+    // as shares of the cabinet's own: 1 is 40 and 423 turns a minute for the horn, 36 and 357 for the drum; up and down: how long
+    // they take to a faster and to a slower speed
+    void setSpeeds (float slow, float fast, float up, float down)
     {
-        if (slow == slow_ && fast == fast_ && ramp == ramp_)
+        if (slow == slow_ && fast == fast_ && up == up_ && down == down_)
             return;
-        slow_ = slow, fast_ = fast, ramp_ = ramp;
+        slow_ = slow, fast_ = fast, up_ = up, down_ = down;
         auto* w = whirl_.get();
         w->hornRPMslow = 40.32f * slow, w->drumRPMslow = 36.0f * slow;
         w->hornRPMfast = 423.36f * fast, w->drumRPMfast = 357.3f * fast;
-        w->hornAcc = 0.161f * ramp, w->hornDec = 0.321f * ramp;
-        w->drumAcc = 4.127f * ramp, w->drumDec = 1.371f * ramp;
-        calf_.setSpeeds (slow, fast, ramp);
+        w->hornAcc = 0.161f * up, w->hornDec = 0.321f * down;
+        w->drumAcc = 4.127f * up, w->drumDec = 1.371f * down;
+        calf_.setSpeeds (slow, fast, up, down);
         computeRotationSpeeds (w);
         setRevSelect (w, code (speed_));
     }
@@ -183,6 +184,6 @@ private:
     double rate_ = 48000;
     Speed speed_ = Slow;
     bool ampOn_ = true;
-    float ampMix_ = -1, drive_ = -1, mic_ = -1, micTarget_ = 42, slow_ = -1, fast_ = -1, ramp_ = -1;
+    float ampMix_ = -1, drive_ = -1, mic_ = -1, micTarget_ = 42, slow_ = -1, fast_ = -1, up_ = -1, down_ = -1;
     float a_[kChunk] {}, b_[kChunk] {};
 };

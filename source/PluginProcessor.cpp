@@ -23,11 +23,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout layout()
     number (ids::width, "Width", 0, 100, 100, "%", 0);
     number (ids::slow, "Slow Speed", 50, 150, 100, "%", 0);
     number (ids::fast, "Fast Speed", 50, 150, 100, "%", 0);
-    number (ids::ramp, "Ramp Time", 25, 400, 100, "%", 0);
+    number (ids::ramp, "Speed Up Time", 25, 400, 100, "%", 0);
     number (ids::input, "Input", -24, 24, 0, "dB", 1);
     number (ids::output, "Output", -24, 12, 0, "dB", 1);
     number (ids::mix, "Mix", 0, 100, 100, "%", 0);
     l.add (std::make_unique<AudioParameterChoice> (ParameterID { ids::model, 1 }, "Model", StringArray { "LazyWheel", "setBfree", "Calf" }, 0));
+    number (ids::rampDown, "Slow Down Time", 25, 400, 100, "%", 0);
     return l;
 }
 
@@ -68,7 +69,7 @@ void PluginProcessor::apply()
     if (const int s = int (std::lround (get (ids::speed))); s != speedParameter_)
         rotary_.setSpeed (Rotary::Speed (speedParameter_ = s));
     rotary_.setModel (Rotary::Model (std::lround (get (ids::model))));
-    rotary_.setSpeeds (0.01f * get (ids::slow), 0.01f * get (ids::fast), 0.01f * get (ids::ramp));
+    rotary_.setSpeeds (0.01f * get (ids::slow), 0.01f * get (ids::fast), 0.01f * get (ids::ramp), 0.01f * get (ids::rampDown));
     rotary_.setAmp (get (ids::ampOn) > 0.5f, 0.01f * get (ids::drive));
     rotary_.setMicrophones (get (ids::distance), 0.01f * get (ids::width));
     rotary_.setBalance (get (ids::horn), 0.01f * get (ids::direct));

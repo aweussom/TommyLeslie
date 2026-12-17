@@ -154,6 +154,35 @@ TEST_CASE ("Every model turns at its speed, and Calf's comes back from the other
     CHECK (p.rotary().hornTurns() < 1);
 }
 
+TEST_CASE ("Speeding up and slowing down have their own times, in every model")
+{
+    for (const float model : { 0.0f, 2.0f })
+    {
+        auto seconds = [model] (float up, float down, bool faster) // until the horn is nine tenths of the way
+        {
+            PluginProcessor p;
+            set (p, ids::model, model);
+            set (p, ids::ramp, up);
+            set (p, ids::rampDown, down);
+            set (p, ids::speed, faster ? 0.0f : 1.0f);
+            p.prepareToPlay (48000, 256);
+            run (p, 48000, 0.1, chord);
+            const double from = p.rotary().hornTurns(), to = faster ? (model == 0 ? 423.4 : 400.0) : (model == 0 ? 40.3 : 48.0);
+            set (p, ids::speed, faster ? 1.0f : 0.0f);
+            double s = 0;
+            while (s < 20 && std::abs (p.rotary().hornTurns() - to) > 0.1 * std::abs (from - to))
+                run (p, 48000, 512.0 / 48000, chord), s += 512.0 / 48000;
+            return s;
+        };
+        const double up = seconds (100, 100, true), down = seconds (100, 100, false), slowUp = seconds (400, 100, true), slowDown = seconds (100, 400, false);
+        WARN ("model " << model << ": horn up " << up << " s, down " << down << " s; at 400 %: up " << slowUp << ", down " << slowDown);
+        CHECK (std::abs (slowUp / up - 4) < 0.4);
+        CHECK (std::abs (slowDown / down - 4) < 0.4);
+        CHECK (std::abs (seconds (100, 400, true) - up) < 0.05);
+        CHECK (std::abs (seconds (400, 100, false) - down) < 0.05);
+    }
+}
+
 TEST_CASE ("The state comes back")
 {
     PluginProcessor p, q;

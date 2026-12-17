@@ -28,6 +28,6 @@ private:
     std::unique_ptr<State::ComboBoxAttachment> modelAttachment_;
     juce::ToggleButton amp_ { "Amp" };
     std::unique_ptr<State::ButtonAttachment> ampAttachment_;
-    std::array<Knob, 11> knobs_;
+    std::array<Knob, 12> knobs_;
     juce::TooltipWindow tips_ { this };
 };

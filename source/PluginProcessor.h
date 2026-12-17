@@ -9,8 +9,8 @@ namespace ids
 {
     // saved in projects: never renamed, new ones at the end
     inline constexpr const char *speed = "speed", *ampOn = "amp_on", *drive = "amp_drive", *horn = "horn_level", *direct = "direct", *distance = "mic_distance",
-                                *width = "mic_width", *slow = "slow_speed", *fast = "fast_speed", *ramp = "ramp", *input = "input", *output = "output", *mix = "mix", *model = "model";
-    inline constexpr std::array all { speed, ampOn, drive, horn, direct, distance, width, slow, fast, ramp, input, output, mix, model };
+                                *width = "mic_width", *slow = "slow_speed", *fast = "fast_speed", *ramp = "ramp", *input = "input", *output = "output", *mix = "mix", *model = "model", *rampDown = "ramp_down";
+    inline constexpr std::array all { speed, ampOn, drive, horn, direct, distance, width, slow, fast, ramp, input, output, mix, model, rampDown };
 }
 
 class PluginProcessor final : public juce::AudioProcessor, private juce::AsyncUpdater

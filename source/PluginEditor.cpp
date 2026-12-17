@@ -9,7 +9,7 @@ struct Place
     int group;
 };
 constexpr const char* kGroups[] { "AMP", "CABINET", "MICROPHONES", "ROTORS", "LEVEL" };
-constexpr int kSizes[] { 1, 2, 2, 3, 3 };
+constexpr int kSizes[] { 1, 2, 2, 4, 3 };
 constexpr Place kPlaces[] {
     { ids::drive, "Drive", "How hard the valve amplifier is driven. The loudness stays.", 0 },
     { ids::horn, "Horn", "The treble horn against the bass drum.", 1 },
@@ -18,7 +18,8 @@ constexpr Place kPlaces[] {
     { ids::width, "Width", "100 % is a microphone on each side, 0 % one for both channels.", 2 },
     { ids::slow, "Slow", "The slow speed against the cabinet's own (40 turns a minute).", 3 },
     { ids::fast, "Fast", "The fast speed against the cabinet's own (423 turns a minute).", 3 },
-    { ids::ramp, "Ramp", "How long the rotors take from one speed to the other.", 3 },
+    { ids::ramp, "Speed Up", "How long the rotors take to a faster speed, against the cabinet's own. The horn is always quicker than the drum.", 3 },
+    { ids::rampDown, "Slow Down", "How long the rotors take to a slower speed or to a stop, against the cabinet's own.", 3 },
     { ids::input, "Input", "Level into the amplifier.", 4 },
     { ids::output, "Output", "Level out.", 4 },
     { ids::mix, "Mix", "0 % is the sound as it came in.", 4 },
@@ -74,7 +75,7 @@ PluginEditor::PluginEditor (PluginProcessor& p) : AudioProcessorEditor (p), proc
     };
     modelAttachment_ = std::make_unique<State::ComboBoxAttachment> (p.state, ids::model, model_);
     model_.onChange();
-    setSize (940, 270);
+    setSize (1020, 270);
 }
 
 PluginEditor::~PluginEditor() { setLookAndFeel (nullptr); }

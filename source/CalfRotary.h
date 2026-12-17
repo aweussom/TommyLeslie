@@ -33,7 +33,7 @@ public:
     // -1 standing still, 0 slow, 1 fast
     void setSpeed (int target) { target_ = target; }
     void jump() { drum_ = horn_ = target_; }
-    void setSpeeds (double slow, double fast, double ramp) { slow_ = slow, fast_ = fast, ramp_ = ramp; }
+    void setSpeeds (double slow, double fast, double up, double down) { slow_ = slow, fast_ = fast, up_ = up, down_ = down; }
     void setHorn (double gain) { hornGain_ = gain; }
     void setWidth (double w) { mix_ = 0.5 * (1.0 - 0.7 * w); }
     double hornTurns() const { return turns (horn_, 48.0, 400.0); }
@@ -102,11 +102,11 @@ private:
     double turns (double at, double slow, double fast) const { return at >= 0 ? slow * slow_ + (fast * fast_ - slow * slow_) * at : slow * slow_ * (1 + at); }
     double towards (double at, double down, double up, int n) const
     {
-        const double step = n / rate_ / ramp_;
-        return at < target_ ? std::min (double (target_), at + up * step) : std::max (double (target_), at - down * step);
+        const double step = n / rate_;
+        return at < target_ ? std::min (double (target_), at + up * step / up_) : std::max (double (target_), at - down * step / down_);
     }
 
-    double rate_ = 48000, scale_ = 1, drum_ = 0, horn_ = 0, slow_ = 1, fast_ = 1, ramp_ = 1, hornGain_ = 1, mix_ = 0.15, drumPhase_ = 0, hornPhase_ = 0;
+    double rate_ = 48000, scale_ = 1, drum_ = 0, horn_ = 0, slow_ = 1, fast_ = 1, up_ = 1, down_ = 1, hornGain_ = 1, mix_ = 0.15, drumPhase_ = 0, hornPhase_ = 0;
     int target_ = 0;
     size_t at_ = 0;
     std::vector<float> delay_;
