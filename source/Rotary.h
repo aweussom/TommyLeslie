@@ -10,16 +10,18 @@ extern "C"
 {
 #include "whirl.h"
 }
+#include "CalfRotary.h"
 #include "leslie_amp.hpp"
 
 class Rotary
 {
 public:
     enum Speed { Slow, Fast, Stop };
+    enum Model { LazyWheel, SetBfree, Calf };
     static constexpr int kChunk = 64; // the rotors' speed moves once per chunk
 
     // allocates: not on the audio thread
-    void prepare (double rate, Speed speed)
+    void prepare (double rate, Speed speed, Model model)
     {
         rate_ = rate;
         whirl_.reset (allocWhirl());
@@ -30,6 +32,18 @@ public:
         mic_ = -1.0f;
         slow_ = fast_ = ramp_ = -1.0f;
         speed_ = speed;
+        model_ = model;
+        calfMix_ = model == Calf ? 1.0f : 0.0f;
+        calf_.prepare (rate);
+        calf_.setSpeed (position (speed));
+        calf_.jump();
+        // LazyWheel's high-pass in the drum is moved in front of the rotors, where it can be faded out without a click (setBfree has none)
+        for (auto* f : { whirl_->wofL, whirl_->wofR })
+            f[a1] = f[a2] = f[b1] = f[b2] = 0, f[b0] = 1;
+        const double w0 = 6.283185307179586 * 80.0 / rate, c = std::cos (w0), al = std::sin (w0) / 1.4, n = 1 + al;
+        hp_[0] = (1 + c) / 2 / n, hp_[1] = -2 * hp_[0], hp_[2] = hp_[0], hp_[3] = -2 * c / n, hp_[4] = (1 - al) / n;
+        hpX_ = hpY_ = 0;
+        tight_ = model == SetBfree ? 0.0f : 1.0f;
         setSpeeds (1.0f, 1.0f, 1.0f);
         auto* w = whirl_.get(); // at speed from the first sample, not starting from a standstill
         w->hornIncr = w->hornTarget;
@@ -39,8 +53,20 @@ public:
 
     void setSpeed (Speed s)
     {
-        if (s != speed_)
-            setRevSelect (whirl_.get(), code (speed_ = s));
+        if (s == speed_)
+            return;
+        setRevSelect (whirl_.get(), code (speed_ = s));
+        calf_.setSpeed (position (s));
+    }
+    // LazyWheel and setBfree are one rotor: LazyWheel's lets less of the lowest bass through. Calf's is another one, faded in and out
+    void setModel (Model m)
+    {
+        if (m == Calf && model_ != Calf && calfMix_ <= 0)
+        {
+            calf_.clear();
+            calf_.jump();
+        }
+        model_ = m;
     }
     // as shares of the cabinet's own: 1 is 40 and 423 turns a minute for the horn, 36 and 357 for the drum
     void setSpeeds (float slow, float fast, float ramp)
@@ -53,6 +79,7 @@ public:
         w->hornRPMfast = 423.36f * fast, w->drumRPMfast = 357.3f * fast;
         w->hornAcc = 0.161f * ramp, w->hornDec = 0.321f * ramp;
         w->drumAcc = 4.127f * ramp, w->drumDec = 1.371f * ramp;
+        calf_.setSpeeds (slow, fast, ramp);
         computeRotationSpeeds (w);
         setRevSelect (w, code (speed_));
     }
@@ -60,7 +87,7 @@ public:
     {
         ampOn_ = on;
         if (drive != drive_ || ampMix_ < 0)
-            amp_->setDrive (drive_ = drive);
+            amp_->setDrive (drive_ = drive); // it glides by itself
         if (ampMix_ < 0)
         {
             ampMix_ = on ? 1.0f : 0.0f;
@@ -74,6 +101,7 @@ public:
             openb3_whirl_set_mic (whirl_.get(), mic_ = cm);
         fsetHornMicWidth (whirl_.get(), 1.0f - width);
         fsetDrumMicWidth (whirl_.get(), 1.0f - width);
+        calf_.setWidth (width);
     }
     // horn against drum, and the share that leaves the cabinet past the rotors
     void setBalance (float hornDb, float direct)
@@ -81,6 +109,7 @@ public:
         auto* w = whirl_.get();
         w->hornLevel = 0.7f * std::pow (10.0f, 0.05f * hornDb);
         w->leakLevel = direct;
+        calf_.setHorn (std::pow (10.0, 0.05 * hornDb));
         w->leakage = w->leakLevel * w->hornLevel;
     }
 
@@ -90,16 +119,39 @@ public:
         {
             const int m = std::min (kChunk, n - at);
             if (const float step = micTarget_ - mic_; step != 0)
-                openb3_whirl_set_mic (whirl_.get(), mic_ += std::clamp (step, -0.1f, 0.1f));
+                openb3_whirl_set_mic (whirl_.get(), mic_ += std::clamp (step, -0.03f, 0.03f));
             amplify (in + at, m);
-            whirlProc3 (whirl_.get(), in + at, left + at, right + at, a_, b_, size_t (m));
+            const float goal = model_ == Calf ? 1.0f : 0.0f;
+            // the rotor of whirl.c always turns: its speed must not stand still while it is not heard
+            const float fade = float (1.0 / (0.03 * rate_));
+            for (int i = 0; i < m; ++i)
+            {
+                const double x = in[at + i], y = hp_[0] * x + hpX_;
+                hpX_ = hp_[1] * x - hp_[3] * y + hpY_;
+                hpY_ = hp_[2] * x - hp_[4] * y;
+                tight_ += std::clamp ((model_ == SetBfree ? 0.0f : 1.0f) - tight_, -fade, fade);
+                rotorIn_[i] = float (x + tight_ * (y - x));
+            }
+            whirlProc3 (whirl_.get(), rotorIn_, left + at, right + at, a_, b_, size_t (m));
+            if (calfMix_ > 0 || goal > 0)
+            {
+                calf_.process (in + at, a_, b_, m);
+                for (int i = 0; i < m; ++i)
+                {
+                    calfMix_ += std::clamp (goal - calfMix_, -fade, fade);
+                    left[at + i] += calfMix_ * (kCalfLevel * a_[i] - left[at + i]);
+                    right[at + i] += calfMix_ * (kCalfLevel * b_[i] - right[at + i]);
+                }
+            }
         }
     }
 
-    double hornTurns() const { return whirl_->hornIncr * rate_ * 60.0; } // a minute
+    double hornTurns() const { return model_ == Calf ? calf_.hornTurns() : whirl_->hornIncr * rate_ * 60.0; } // a minute
     double drumTurns() const { return whirl_->drumIncr * rate_ * 60.0; }
 
 private:
+    static constexpr float kCalfLevel = 1.45f; // as loud as the others, an organ and a Rhodes phrase
+    static int position (Speed s) { return s == Slow ? 0 : s == Fast ? 1 : -1; }
     static int code (Speed s) { return s == Slow ? WHIRL_SLOW : s == Fast ? WHIRL_FAST : WHIRL_STOP; }
 
     void amplify (float* x, int n)
@@ -122,6 +174,11 @@ private:
     struct Free { void operator() (b_whirl* w) const { freeWhirl (w); } };
     std::unique_ptr<b_whirl, Free> whirl_;
     std::unique_ptr<lazywheel::LeslieAmp> amp_;
+    CalfRotary calf_;
+    Model model_ = LazyWheel;
+    float calfMix_ = 0;
+    double hp_[5] {}, hpX_ = 0, hpY_ = 0;
+    float tight_ = 1, rotorIn_[kChunk] {};
     double rate_ = 48000;
     Speed speed_ = Slow;
     bool ampOn_ = true;

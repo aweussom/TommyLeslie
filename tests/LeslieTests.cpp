@@ -65,9 +65,10 @@ double jump (const std::vector<float>& x, size_t from, size_t to)
 TEST_CASE ("A chord leaves as loud as it came, at every sample rate, and stays finite")
 {
     for (const double rate : { 44100.0, 48000.0, 96000.0, 192000.0 })
-        for (const float speed : { 0.0f, 1.0f })
+        for (const auto& [speed, model] : std::vector<std::pair<float, float>> { { 0.0f, 0.0f }, { 1.0f, 0.0f }, { 1.0f, 1.0f }, { 0.0f, 2.0f }, { 1.0f, 2.0f } })
         {
             PluginProcessor p;
+            set (p, ids::model, model);
             set (p, ids::speed, speed);
             p.prepareToPlay (rate, 256);
             const auto o = run (p, rate, 4, chord);
@@ -75,7 +76,7 @@ TEST_CASE ("A chord leaves as loud as it came, at every sample rate, and stays f
             for (int i = 0; i < int (rate); ++i)
                 in.push_back (chord (i / rate));
             const double gain = db (o.l, 1, 3.9, rate) - db (in, 0, 1, rate);
-            WARN (rate << " Hz, speed " << speed << ": " << gain << " dB, load " << 100 * o.load << " %");
+            WARN (rate << " Hz, model " << model << ", speed " << speed << ": " << gain << " dB, load " << 100 * o.load << " %");
             CHECK (std::abs (gain) < 4);
             CHECK (std::all_of (o.l.begin(), o.l.end(), [] (float x) { return std::isfinite (x); }));
         }
@@ -117,7 +118,7 @@ TEST_CASE ("The wheel and the parameter switch the speed; the horn is quicker th
 
 TEST_CASE ("Nothing clicks: the wheel, the amplifier, the microphones")
 {
-    for (const auto& [id, value] : std::vector<std::pair<const char*, float>> { { ids::speed, 1.0f }, { ids::ampOn, 0.0f }, { ids::distance, 60.0f }, { ids::drive, 100.0f }, { ids::output, -20.0f } })
+    for (const auto& [id, value] : std::vector<std::pair<const char*, float>> { { ids::speed, 1.0f }, { ids::ampOn, 0.0f }, { ids::distance, 60.0f }, { ids::drive, 100.0f }, { ids::output, -20.0f }, { ids::model, 1.0f }, { ids::model, 2.0f } })
     {
         PluginProcessor p;
         p.prepareToPlay (48000, 256);
@@ -127,8 +128,30 @@ TEST_CASE ("Nothing clicks: the wheel, the amplifier, the microphones")
         const auto after = run (p, 48000, 1, sine);
         INFO (id);
         WARN (id << ": " << jump (before.l, 48000, 95000) << " before, " << jump (after.l, 2, 40000) << " after");
-        CHECK (jump (after.l, 2, 40000) < 2.5 * jump (before.l, 48000, 95000));
+        const auto settled = run (p, 48000, 1, sine); // a harder drive bends the sine for good
+        CHECK (jump (after.l, 2, 40000) < 2.0 * std::max (jump (before.l, 48000, 95000), jump (settled.l, 2, 47000)));
     }
+}
+
+TEST_CASE ("Every model turns at its speed, and Calf's comes back from the others' at the speed chosen")
+{
+    PluginProcessor p;
+    p.prepareToPlay (48000, 256);
+    run (p, 48000, 1, chord);
+    set (p, ids::model, 2);
+    run (p, 48000, 1, chord);
+    CHECK (std::abs (p.rotary().hornTurns() - 48) < 1);
+    set (p, ids::speed, 1);
+    run (p, 48000, 4, chord);
+    CHECK (std::abs (p.rotary().hornTurns() - 400) < 2);
+    set (p, ids::model, 0);
+    run (p, 48000, 0.2, chord);
+    CHECK (p.rotary().hornTurns() > 400); // it turned unheard
+    set (p, ids::speed, 2);
+    run (p, 48000, 0.5, chord);
+    set (p, ids::model, 2);
+    run (p, 48000, 6, chord);
+    CHECK (p.rotary().hornTurns() < 1);
 }
 
 TEST_CASE ("The state comes back")
@@ -164,6 +187,8 @@ TEST_CASE ("A file through the cabinet", "[.file]")
     juce::AudioBuffer<float> b (2, int (in->lengthInSamples));
     in->read (&b, 0, b.getNumSamples(), 0, true, true);
     PluginProcessor p;
+    set (p, ids::model, float (juce::SystemStats::getEnvironmentVariable ("LESLIE_MODEL", "0").getIntValue()));
+    set (p, ids::ampOn, juce::SystemStats::getEnvironmentVariable ("LESLIE_AMP", "1").getFloatValue());
     p.prepareToPlay (in->sampleRate, 256);
     for (int at = 0; at < b.getNumSamples(); at += 256)
     {

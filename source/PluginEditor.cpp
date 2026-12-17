@@ -60,6 +60,20 @@ PluginEditor::PluginEditor (PluginProcessor& p) : AudioProcessorEditor (p), proc
         auto* parameter = p.state.getParameter (kPlaces[i].id);
         k.slider.setDoubleClickReturnValue (true, parameter->convertFrom0to1 (parameter->getDefaultValue()));
     }
+    model_.addItemList ({ "LazyWheel: tight bass", "setBfree: full bass", "Calf: milder" }, 1);
+    model_.setTooltip ("Which rotary speaker. The amplifier works with all of them; Direct and Distance do nothing in Calf's.");
+    model_.setTitle ("Model");
+    addAndMakeVisible (model_);
+    model_.onChange = [this] {
+        for (size_t i = 0; i < knobs_.size(); ++i)
+            if (juce::StringRef (kPlaces[i].id) == juce::StringRef (ids::direct) || juce::StringRef (kPlaces[i].id) == juce::StringRef (ids::distance))
+            {
+                knobs_[i].slider.setEnabled (model_.getSelectedId() != 3);
+                knobs_[i].slider.setAlpha (model_.getSelectedId() != 3 ? 1.0f : 0.35f);
+            }
+    };
+    modelAttachment_ = std::make_unique<State::ComboBoxAttachment> (p.state, ids::model, model_);
+    model_.onChange();
     setSize (940, 270);
 }
 
@@ -71,6 +85,7 @@ void PluginEditor::resized()
     auto buttons = top.removeFromRight (300);
     for (auto& b : speeds_)
         b.setBounds (buttons.removeFromLeft (100).reduced (3, 4));
+    model_.setBounds (top.removeFromRight (220).reduced (6, 4));
     const int cell = (getWidth() - 2 * kMargin) / int (knobs_.size());
     for (int i = 0; i < int (knobs_.size()); ++i)
         knobs_[size_t (i)].slider.setBounds (kMargin + i * cell, kTop + 10, cell, 118);
@@ -86,7 +101,7 @@ void PluginEditor::paint (juce::Graphics& g)
     g.drawText ("TOMMYLESLIE", kMargin, 18, 300, 26, juce::Justification::centredLeft);
     g.setColour (dim);
     g.setFont (juce::FontOptions (13.0f));
-    g.drawText ("Rotary speaker. Rotors: setBfree. Amplifier: LazyWheel.", kMargin, 44, 460, 18, juce::Justification::centredLeft);
+    g.drawText ("Rotary speaker: valve amplifier, horn and drum.", kMargin, 44, 460, 18, juce::Justification::centredLeft);
     const int cell = (getWidth() - 2 * kMargin) / int (knobs_.size());
     for (int i = 0, at = kMargin; i < int (std::size (kGroups)); at += kSizes[i++] * cell)
     {

@@ -24,6 +24,8 @@ private:
     tw::LookAndFeel look_;
     std::array<juce::TextButton, 3> speeds_;
     std::unique_ptr<juce::ParameterAttachment> speed_;
+    juce::ComboBox model_;
+    std::unique_ptr<State::ComboBoxAttachment> modelAttachment_;
     juce::ToggleButton amp_ { "Amp" };
     std::unique_ptr<State::ButtonAttachment> ampAttachment_;
     std::array<Knob, 11> knobs_;

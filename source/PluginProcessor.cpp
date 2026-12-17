@@ -16,7 +16,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout layout()
     };
     l.add (std::make_unique<AudioParameterChoice> (ParameterID { ids::speed, 1 }, "Speed", StringArray { "Slow", "Fast", "Stop" }, 0));
     l.add (std::make_unique<AudioParameterBool> (ParameterID { ids::ampOn, 1 }, "Amp", true));
-    number (ids::drive, "Amp Drive", 0, 100, 30, "%", 0);
+    number (ids::drive, "Amp Drive", 0, 100, 50, "%", 0);
     number (ids::horn, "Horn Level", -12, 6, 0, "dB", 1);
     number (ids::direct, "Direct", 0, 60, 15, "%", 0);
     number (ids::distance, "Mic Distance", 30, 60, 42, "cm", 0);
@@ -27,6 +27,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout layout()
     number (ids::input, "Input", -24, 24, 0, "dB", 1);
     number (ids::output, "Output", -24, 12, 0, "dB", 1);
     number (ids::mix, "Mix", 0, 100, 100, "%", 0);
+    l.add (std::make_unique<AudioParameterChoice> (ParameterID { ids::model, 1 }, "Model", StringArray { "LazyWheel", "setBfree", "Calf" }, 0));
     return l;
 }
 
@@ -50,7 +51,7 @@ bool PluginProcessor::isBusesLayoutSupported (const BusesLayout& l) const
 void PluginProcessor::prepareToPlay (double rate, int)
 {
     speedParameter_ = int (std::lround (get (ids::speed)));
-    rotary_.prepare (rate, Rotary::Speed (speedParameter_));
+    rotary_.prepare (rate, Rotary::Speed (speedParameter_), Rotary::Model (std::lround (get (ids::model))));
     apply();
     for (auto* s : { &in_, &out_, &mix_ })
     {
@@ -66,6 +67,7 @@ void PluginProcessor::apply()
 {
     if (const int s = int (std::lround (get (ids::speed))); s != speedParameter_)
         rotary_.setSpeed (Rotary::Speed (speedParameter_ = s));
+    rotary_.setModel (Rotary::Model (std::lround (get (ids::model))));
     rotary_.setSpeeds (0.01f * get (ids::slow), 0.01f * get (ids::fast), 0.01f * get (ids::ramp));
     rotary_.setAmp (get (ids::ampOn) > 0.5f, 0.01f * get (ids::drive));
     rotary_.setMicrophones (get (ids::distance), 0.01f * get (ids::width));
