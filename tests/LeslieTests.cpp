@@ -183,6 +183,34 @@ TEST_CASE ("Speeding up and slowing down have their own times, in every model")
     }
 }
 
+TEST_CASE ("Speeds between slow and fast lie in even ratios, in every model")
+{
+    for (const auto model : { Rotary::LazyWheel, Rotary::Calf })
+    {
+        Rotary r;
+        r.prepare (48000, Rotary::Slow, model);
+        r.setAmp (false, 0.5f);
+        r.setMicrophones (42, 1);
+        r.setBalance (0, 0.15f);
+        auto settled = [&] (float at)
+        {
+            float in[64], left[64], right[64];
+            r.setSpeedBetween (at);
+            for (int i = 0; i < 48000 * 25 / 64; ++i)
+            {
+                std::fill (in, in + 64, 0.0f);
+                r.process (in, left, right, 64);
+            }
+            return r.hornTurns();
+        };
+        const double slow = settled (0), half = settled (0.5f), fast = settled (1), back = settled (0.5f), again = settled (0);
+        WARN ("horn: " << slow << ", " << half << ", " << fast << " turns a minute");
+        CHECK (std::abs (half / std::sqrt (slow * fast) - 1) < 0.02);
+        CHECK (std::abs (back / half - 1) < 0.02);
+        CHECK (std::abs (again / slow - 1) < 0.02);
+    }
+}
+
 TEST_CASE ("The state comes back")
 {
     PluginProcessor p, q;

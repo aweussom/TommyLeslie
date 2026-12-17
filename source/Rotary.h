@@ -33,6 +33,7 @@ public:
         mic_ = -1.0f;
         slow_ = fast_ = up_ = down_ = -1.0f;
         speed_ = speed;
+        between_ = -1.0f;
         model_ = model;
         calfMix_ = model == Calf ? 1.0f : 0.0f;
         calf_.prepare (rate);
@@ -54,10 +55,22 @@ public:
 
     void setSpeed (Speed s)
     {
-        if (s == speed_)
+        if (s == speed_ && between_ < 0)
             return;
+        between_ = -1.0f;
         setRevSelect (whirl_.get(), code (speed_ = s));
         calf_.setSpeed (position (s));
+    }
+    // a speed between slow (0) and fast (1), in even ratios; the rotors reach it in their own time, as the two fixed ones
+    void setSpeedBetween (float at)
+    {
+        if (at <= 0.0f || at >= 1.0f)
+            return setSpeed (at <= 0.0f ? Slow : Fast);
+        if (at == between_)
+            return;
+        speed_ = at < 0.5f ? Slow : Fast;
+        between_ = at;
+        aimBetween();
     }
     // LazyWheel and setBfree are one rotor: LazyWheel's lets less of the lowest bass through. Calf's is another one, faded in and out
     void setModel (Model m)
@@ -84,6 +97,8 @@ public:
         calf_.setSpeeds (slow, fast, up, down);
         computeRotationSpeeds (w);
         setRevSelect (w, code (speed_));
+        if (between_ >= 0)
+            aimBetween();
     }
     void setAmp (bool on, float drive)
     {
@@ -153,6 +168,20 @@ public:
 
 private:
     static constexpr float kCalfLevel = 1.45f; // as loud as the others, an organ and a Rhodes phrase
+    void aimBetween()
+    {
+        auto* w = whirl_.get();
+        auto aim = [this] (double slow, double fast, double& target, double now, int& direction)
+        {
+            target = slow * std::pow (fast / slow, double (between_)) / (60.0 * rate_);
+            direction = now < target ? 1 : now > target ? -1 : 0;
+        };
+        aim (w->hornRPMslow, w->hornRPMfast, w->hornTarget, w->hornIncr, w->hornAcDc);
+        aim (w->drumRPMslow, w->drumRPMfast, w->drumTarget, w->drumIncr, w->drumAcDc);
+        const double ratio = 400.0 * fast_ / (48.0 * slow_);
+        calf_.setSpeed (std::abs (ratio - 1.0) < 1e-6 ? 0.0 : (std::pow (ratio, double (between_)) - 1.0) / (ratio - 1.0));
+    }
+    float between_ = -1.0f; // a speed between slow and fast; below 0: one of the fixed ones
     static int position (Speed s) { return s == Slow ? 0 : s == Fast ? 1 : -1; }
     static int code (Speed s) { return s == Slow ? WHIRL_SLOW : s == Fast ? WHIRL_FAST : WHIRL_STOP; }
 

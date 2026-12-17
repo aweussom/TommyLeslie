@@ -30,8 +30,8 @@ public:
         for (auto* pair : { low_, high_, damper_ })
             pair[0].x = pair[0].y = pair[1].x = pair[1].y = 0;
     }
-    // -1 standing still, 0 slow, 1 fast
-    void setSpeed (int target) { target_ = target; }
+    // -1 standing still, 0 slow, 1 fast, and anything between these two
+    void setSpeed (double target) { target_ = target; }
     void jump() { drum_ = horn_ = target_; }
     void setSpeeds (double slow, double fast, double up, double down) { slow_ = slow, fast_ = fast, up_ = up, down_ = down; }
     void setHorn (double gain) { hornGain_ = gain; }
@@ -103,11 +103,11 @@ private:
     double towards (double at, double down, double up, int n) const
     {
         const double step = n / rate_;
-        return at < target_ ? std::min (double (target_), at + up * step / up_) : std::max (double (target_), at - down * step / down_);
+        return at < target_ ? std::min (target_, at + up * step / up_) : std::max (target_, at - down * step / down_);
     }
 
     double rate_ = 48000, scale_ = 1, drum_ = 0, horn_ = 0, slow_ = 1, fast_ = 1, up_ = 1, down_ = 1, hornGain_ = 1, mix_ = 0.15, drumPhase_ = 0, hornPhase_ = 0;
-    int target_ = 0;
+    double target_ = 0;
     size_t at_ = 0;
     std::vector<float> delay_;
     Biquad low_[2], high_[2], damper_[2];
