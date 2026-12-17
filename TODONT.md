@@ -27,3 +27,10 @@ it is not among the models either.
 
 **Verdict: no** (2026-12-17). New coefficients on an old filter state clicked (14 times the bend of the sine), and the setting did not take hold at
 96 kHz. The filter now stands in front of the rotors and is faded out.
+
+## Reading the rotor's speed from the level swing alone
+
+**Verdict: misleading.** On fast one held note can swing 11.9 times a second, twice a B-3X's 6.2, and look like a rotor at double speed. It is not: with
+sines, amplifier off, LazyWheel and setBfree (2026-12-17), one microphone at 110 Hz swings at 5.92 Hz (30 %), at 262 Hz at 11.92 (31 %) and 5.92 (12 %),
+at 1047 Hz at 14.08 and 7.08: one or two swings a turn, depending on the note. The rotors turn 5.95 (drum) and 7.06 (horn) times a second. Read
+`hornTurns()` and `drumTurns()`.

@@ -206,7 +206,7 @@ TEST_CASE ("A picture of the panel", "[.snapshot]")
     CHECK (juce::PNGImageFormat().writeImageToStream (image, f));
 }
 
-// a file through the plug-in: LESLIE_IN, LESLIE_OUT (stereo WAV), fast from 4 s to 9 s. Tests "[.file]"
+// a file through the plug-in: LESLIE_IN, LESLIE_OUT (stereo WAV), fast from 4 s to LESLIE_SLOW_AT (9 s). Tests "[.file]"
 TEST_CASE ("A file through the cabinet", "[.file]")
 {
     juce::AudioFormatManager formats;
@@ -218,11 +218,12 @@ TEST_CASE ("A file through the cabinet", "[.file]")
     PluginProcessor p;
     set (p, ids::model, float (juce::SystemStats::getEnvironmentVariable ("LESLIE_MODEL", "0").getIntValue()));
     set (p, ids::ampOn, juce::SystemStats::getEnvironmentVariable ("LESLIE_AMP", "1").getFloatValue());
+    const double slowAt = juce::SystemStats::getEnvironmentVariable ("LESLIE_SLOW_AT", "9").getDoubleValue();
     p.prepareToPlay (in->sampleRate, 256);
     for (int at = 0; at < b.getNumSamples(); at += 256)
     {
         juce::AudioBuffer<float> part (b.getArrayOfWritePointers(), 2, at, juce::jmin (256, b.getNumSamples() - at));
-        set (p, ids::speed, at > 4 * in->sampleRate && at < 9 * in->sampleRate ? 1.0f : 0.0f);
+        set (p, ids::speed, at > 4 * in->sampleRate && at < slowAt * in->sampleRate ? 1.0f : 0.0f);
         juce::MidiBuffer none;
         p.processBlock (part, none);
     }
