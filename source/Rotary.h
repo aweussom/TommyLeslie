@@ -21,11 +21,12 @@ public:
     static constexpr int kChunk = 64; // the rotors' speed moves once per chunk
 
     // allocates: not on the audio thread
-    void prepare (double rate, Speed speed, Model model)
+    // functions: the table whirl.c registers its MIDI functions in; the plug-in of this folder has none, an organ has
+    void prepare (double rate, Speed speed, Model model, void* functions = nullptr)
     {
         rate_ = rate;
         whirl_.reset (allocWhirl());
-        initWhirl (whirl_.get(), nullptr, rate);
+        initWhirl (whirl_.get(), functions, rate);
         amp_ = std::make_unique<lazywheel::LeslieAmp>();
         amp_->setup (rate);
         ampMix_ = -1.0f;

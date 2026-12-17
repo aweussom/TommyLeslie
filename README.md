@@ -20,4 +20,4 @@ The folder belongs in `instruments/effects/`, beside `instruments/common`, whose
 pwsh -File common\build.ps1 effects\TommyLeslie -Test
 ```
 
-`source/Rotary.h` is the cabinet, `engine/` the code from others (`CREDITS.md`).
+`source/Rotary.h` is the cabinet (TommyTone uses it too: test both after a change), `engine/` the code from others (`CREDITS.md`).
