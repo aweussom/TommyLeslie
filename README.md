@@ -40,3 +40,14 @@ pwsh -File common\build.ps1 effects\TommyLeslie -Test
 `source/Rotary.h` is the cabinet (TommyOrgan uses it too: test both after a change), `engine/` the code from others (`CREDITS.md`).
 
 TommyOrgan has this speaker built in, so an organ from there needs no TommyLeslie. Open work: `TODO.md`. Tried and dropped: `TODONT.md`.
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+Releases are built on GitHub from this repository (`.github/workflows/release.yml`) and signed only from those builds.
+
+- Committers and reviewers: [aweussom](https://github.com/aweussom)
+- Approvers: [aweussom](https://github.com/aweussom)
+
+**Privacy policy:** this program will not transfer any information to other networked systems unless specifically requested by the
+user or the person installing or operating it.
