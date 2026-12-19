@@ -16,7 +16,7 @@ guitar, anything. AGPL-3.0-or-later.
 - Mono or stereo in (a cabinet has one input, so stereo is summed), stereo out.
 - **Amp** off leaves the rotors alone. **Mix** 0 % is the sound as it came in. **Direct** is what leaves the cabinet past the rotors.
 
-**What it is for.** It was made for playing along with Yamaha arranger styles (Genos, and older Tyros and PSR styles) in a fork of
+**What it is for.** It was made for playing along with the styles of the most famous arranger keyboard (and of its older siblings) in a fork of
 [JJazzLab](https://github.com/jjazzboss/JJazzLab): a rotary speaker for an electric piano or any track the style plays through one. It is an ordinary VST3 effect, though, and plays in any host, for anything.
 
 ## Installing
